@@ -1,0 +1,278 @@
+/* JavaScript thuần, không dùng thư viện ngoài */
+(() => {
+  'use strict';
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+  const tpl = (id) => document.getElementById(id)?.content.cloneNode(true);
+
+  /* ---------- Hiện dần khi cuộn ---------- */
+  // Nội dung đã nằm trong màn hình đầu tiên thì hiện ngay; chỉ khối ở dưới mới ẩn chờ cuộn tới.
+  const reveal = new IntersectionObserver((entries) => {
+    entries.filter((e) => !e.isIntersecting).forEach((e) => e.target.classList.add('is-waiting'));
+    entries.filter((e) => e.isIntersecting).forEach((entry, i) => {
+      const el = entry.target;
+      reveal.unobserve(el);
+      if (!el.classList.contains('is-waiting')) {
+        el.removeAttribute('data-reveal');
+        return;
+      }
+      el.classList.remove('is-waiting');
+      el.style.setProperty('--delay', `${Math.min(i, 8) * 0.07}s`);
+      el.classList.add('is-visible');
+      el.addEventListener('animationend', (ev) => {
+        if (ev.target !== el) return;
+        el.removeAttribute('data-reveal');
+        el.classList.remove('is-visible');
+      });
+    });
+  });
+  $$('[data-reveal]').forEach((el) => reveal.observe(el));
+
+  /* ---------- Header đổi nền khi cuộn ---------- */
+  const header = $('header');
+  const solid = ['border-b', 'border-[var(--brand-secondary)]/10', 'bg-white/90', 'shadow-sm', 'backdrop-blur-md'];
+  const onScroll = () => {
+    const scrolled = window.scrollY > 10;
+    solid.forEach((c) => header.classList.toggle(c, scrolled));
+    header.classList.toggle('bg-transparent', !scrolled);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* ---------- Popup dùng chung ---------- */
+  let current = null;
+  const closePopup = () => {
+    if (!current) return;
+    current.host.remove();
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', current.onKey);
+    current = null;
+  };
+  const openPopup = (id, { lock = true } = {}) => {
+    closePopup();
+    const host = document.createElement('div');
+    host.append(tpl(id));
+    host.firstElementChild.classList.add('pop-fade');
+    document.body.append(host);
+    if (lock) document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') closePopup(); };
+    document.addEventListener('keydown', onKey);
+    current = { host, onKey };
+    host.firstElementChild.addEventListener('click', closePopup);
+    $$('[data-close]', host).forEach((b) => b.addEventListener('click', closePopup));
+    $$('[data-go]', host).forEach((b) => b.addEventListener('click', () => { window.location.href = b.dataset.go; }));
+    $$('[data-copy]', host).forEach((b) => b.addEventListener('click', async () => {
+      const original = b.innerHTML;
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy);
+        b.innerHTML = b.dataset.copied;
+        setTimeout(() => { b.innerHTML = original; }, 2000);
+      } catch (err) {
+        console.error('Không sao chép được số điện thoại', err);
+      }
+    }));
+    return host;
+  };
+  $$('[data-popup]').forEach((b) => b.addEventListener('click', () => openPopup(b.dataset.popup)));
+
+  /* ---------- Menu mobile ---------- */
+  const menuButton = $('[data-menu-button]');
+  if (menuButton) {
+    const openIcon = menuButton.innerHTML;
+    const closeIcon = tpl('tpl-close-icon');
+    let menu = null;
+    const setMenu = (open) => {
+      if (open === Boolean(menu)) return;
+      if (open) {
+        menu = document.createElement('div');
+        menu.append(tpl('tpl-menu'));
+        menu.children[0].classList.add('pop-fade');
+        menu.children[1].classList.add('menu-in');
+        menu.children[0].addEventListener('click', () => setMenu(false));
+        $$('a', menu).forEach((a) => a.addEventListener('click', () => setMenu(false)));
+        header.after(menu);
+        menuButton.replaceChildren(closeIcon.cloneNode(true));
+      } else {
+        menu.remove();
+        menu = null;
+        menuButton.innerHTML = openIcon;
+      }
+      menuButton.setAttribute('aria-expanded', String(open));
+    };
+    menuButton.addEventListener('click', () => setMenu(!menu));
+    window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+  }
+
+  /* ---------- Tooltip nút gọi điện ---------- */
+  const phone = $('[data-phone-wrap]');
+  if (phone) {
+    let tip = null;
+    phone.addEventListener('mouseenter', () => {
+      if (tip) return;
+      tip = tpl('tpl-phone-tip').firstElementChild;
+      tip.classList.add('pop-fade');
+      phone.append(tip);
+    });
+    phone.addEventListener('mouseleave', () => { tip?.remove(); tip = null; });
+  }
+
+  /* ---------- Slider ---------- */
+  const initSlider = (el, { delay, loop, view }) => {
+    const wrapper = $('.swiper-wrapper', el);
+    const slides = [...wrapper.children];
+    const dots = $('.swiper-pagination', el);
+    const scope = el.closest('[data-slider-scope]') || el.parentElement;
+    let index = 0, per = 1, gap = 0, timer = 0, busy = false;
+    if (loop) {
+      const first = slides[0].cloneNode(true);
+      const last = slides[slides.length - 1].cloneNode(true);
+      [first, last].forEach((c) => c.setAttribute('aria-hidden', 'true'));
+      wrapper.append(first);
+      wrapper.prepend(last);
+    }
+    const pages = () => (loop ? slides.length : slides.length - per + 1);
+    const paint = (animate = true) => {
+      const width = (el.clientWidth - gap * (per - 1)) / per;
+      wrapper.style.transition = animate ? '' : 'none';
+      wrapper.style.transform = `translate3d(${-(index + (loop ? 1 : 0)) * (width + gap)}px, 0, 0)`;
+      const active = ((index % slides.length) + slides.length) % slides.length;
+      [...dots.children].forEach((d, i) => d.classList.toggle('swiper-pagination-bullet-active', i === active));
+    };
+    const settle = () => {
+      busy = false;
+      if (loop && (index < 0 || index >= slides.length)) {
+        index = (index + slides.length) % slides.length;
+        paint(false);
+        wrapper.getBoundingClientRect();
+      }
+    };
+    const go = (next) => {
+      if (loop) {
+        if (busy) return;
+        busy = true;
+        setTimeout(settle, 320);
+        index = next;
+      } else {
+        index = Math.max(0, Math.min(next, pages() - 1));
+      }
+      paint();
+    };
+    const play = () => {
+      clearInterval(timer);
+      timer = setInterval(() => {
+        if (document.hidden) return;
+        go(!loop && index >= pages() - 1 ? 0 : index + 1);
+      }, delay);
+    };
+    const layout = () => {
+      ({ per, gap } = view());
+      const width = (el.clientWidth - gap * (per - 1)) / per;
+      [...wrapper.children].forEach((s) => { s.style.width = `${width}px`; s.style.marginRight = `${gap}px`; });
+      index = Math.min(index, pages() - 1);
+      dots.classList.add('swiper-pagination-bullets', 'swiper-pagination-horizontal', 'swiper-pagination-clickable');
+      dots.replaceChildren(...Array.from({ length: pages() }, (_, i) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'swiper-pagination-bullet';
+        dot.setAttribute('aria-label', `Slide ${i + 1}`);
+        dot.addEventListener('click', () => { go(i); play(); });
+        return dot;
+      }));
+      paint(false);
+    };
+    el.classList.add('swiper-initialized', 'swiper-horizontal');
+    $('[aria-label="Previous slide"]', scope)?.addEventListener('click', () => { go(index - 1); play(); });
+    $('[aria-label="Next slide"]', scope)?.addEventListener('click', () => { go(index + 1); play(); });
+    let startX = null;
+    el.addEventListener('pointerdown', (e) => { startX = e.clientX; });
+    el.addEventListener('pointerup', (e) => {
+      if (startX !== null && Math.abs(e.clientX - startX) > 40) { go(index + (e.clientX < startX ? 1 : -1)); play(); }
+      startX = null;
+    });
+    el.addEventListener('pointercancel', () => { startX = null; });
+    el.addEventListener('dragstart', (e) => e.preventDefault());
+    window.addEventListener('resize', layout);
+    layout();
+    play();
+  };
+  const gallery = $('.swiper');
+  if (gallery) {
+    initSlider(gallery, {
+      delay: 3500,
+      loop: false,
+      view: () => {
+        if (window.innerWidth >= 1024) return { per: 3, gap: 30 };
+        if (window.innerWidth >= 640) return { per: 2, gap: 20 };
+        return { per: 1, gap: 30 };
+      },
+    });
+  }
+
+  /* ---------- Thẻ nghiêng 3D ---------- */
+  $$('[data-tilt]').forEach((card) => {
+    const layers = $$('[data-depth]', card);
+    const setDepth = (on) => layers.forEach((l) => { l.style.transform = `translateZ(${on ? l.dataset.depth : 0}px)`; });
+    card.addEventListener('mouseenter', () => setDepth(true));
+    card.addEventListener('mousemove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.transform = `rotateY(${(e.clientX - r.left - r.width / 2) / 25}deg) rotateX(${(e.clientY - r.top - r.height / 2) / 25}deg)`;
+    });
+    card.addEventListener('mouseleave', () => { card.style.transform = ''; setDepth(false); });
+  });
+
+  /* ---------- Quy trình 5 bước tự chạy ---------- */
+  const steps = $$('.step-item');
+  if (steps.length) {
+    const panels = $$('.step-panel');
+    const on = ['border-[var(--brand-primary)]', 'bg-[var(--brand-primary)]/10', 'text-[var(--brand-primary)]', 'scale-110'];
+    const off = ['border-[var(--brand-secondary)]/30', 'bg-[var(--brand-surface)]', 'text-[var(--brand-text)]/50'];
+    let active = 0, timer = 0;
+    const show = (n) => {
+      active = n;
+      steps.forEach((s, i) => {
+        const isOn = i === n;
+        s.classList.toggle('is-active', isOn);
+        const icon = s.firstElementChild;
+        on.forEach((c) => icon.classList.toggle(c, isOn));
+        off.forEach((c) => icon.classList.toggle(c, !isOn));
+        icon.style.boxShadow = isOn ? '0 0 15px var(--brand-primary)' : '';
+      });
+      panels.forEach((p, i) => p.classList.toggle('is-active', i === n));
+      clearTimeout(timer);
+      timer = setTimeout(() => show((n + 1) % steps.length), 4100);
+    };
+    steps.forEach((s, i) => s.addEventListener('click', () => show(i)));
+    show(active);
+  }
+
+  /* ---------- Chi tiết dự án ---------- */
+  $$('[data-project]').forEach((card) => {
+    card.tabIndex = 0;
+    const open = () => openPopup(card.dataset.project);
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+  });
+
+  /* ---------- Thư viện ảnh dịch vụ ---------- */
+  $$('[data-gallery]').forEach((article) => {
+    const images = JSON.parse(article.dataset.gallery);
+    $$('button', article).forEach((button, order) => {
+      button.addEventListener('click', () => {
+        let i = button.textContent.includes('Xem thêm') ? 4 : order;
+        const host = openPopup('tpl-lightbox');
+        const img = $('img', host), caption = $('[data-caption]', host);
+        const prev = $('[data-prev]', host), next = $('[data-next]', host);
+        const render = () => {
+          img.src = images[i].src;
+          img.alt = images[i].alt;
+          caption.textContent = `${images[i].alt} • ${i + 1} / ${images.length}`;
+          prev.hidden = i === 0;
+          next.hidden = i === images.length - 1;
+        };
+        prev.addEventListener('click', () => { i -= 1; render(); });
+        next.addEventListener('click', () => { i += 1; render(); });
+        render();
+      });
+    });
+  });
+})();
