@@ -53,6 +53,7 @@
     const host = document.createElement('div');
     host.append(tpl(id));
     host.firstElementChild.classList.add('pop-fade');
+    host.children[1]?.classList.add('pop-panel');
     document.body.append(host);
     if (lock) document.body.style.overflow = 'hidden';
     const onKey = (e) => { if (e.key === 'Escape') closePopup(); };
@@ -253,12 +254,48 @@
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   });
 
+  /* ---------- Mục lục dịch vụ: tô đậm mục đang xem ---------- */
+  const serviceNav = $('.dv-nav ul');
+  if (serviceNav) {
+    const links = $$('a', serviceNav);
+    const sections = links.map((a) => $(a.getAttribute('href')));
+    let current = -1;
+    const mark = () => {
+      const line = window.innerHeight * 0.4;
+      const next = sections.reduce((found, s, i) => (s.getBoundingClientRect().top <= line ? i : found), -1);
+      if (next === current) return;
+      current = next;
+      links.forEach((a, i) => (i === next ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+      const link = links[Math.max(next, 0)];
+      // Chỉ cuộn ngang thanh mục lục, không đụng tới vị trí cuộn của trang
+      serviceNav.scrollTo({ left: link.offsetLeft - (serviceNav.clientWidth - link.offsetWidth) / 2 });
+    };
+    window.addEventListener('scroll', mark, { passive: true });
+    window.addEventListener('resize', mark);
+    mark();
+  }
+
+  /* ---------- Lọc dự án theo nhóm việc ---------- */
+  const filterButtons = $$('[data-filter]');
+  if (filterButtons.length) {
+    const cards = $$('.da-item');
+    const grid = $('.da-grid');
+    filterButtons.forEach((button) => button.addEventListener('click', () => {
+      const group = button.dataset.filter;
+      filterButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      cards.forEach((card) => { card.hidden = Boolean(group) && card.dataset.group !== group; });
+      $('.da-status').textContent = `Đang hiển thị ${cards.filter((card) => !card.hidden).length} dự án`;
+      // Đang cuộn sâu thì đưa người xem về đầu danh sách vừa lọc
+      if (grid.getBoundingClientRect().top < 0) grid.scrollIntoView();
+    }));
+  }
+
   /* ---------- Thư viện ảnh dịch vụ ---------- */
   $$('[data-gallery]').forEach((article) => {
     const images = JSON.parse(article.dataset.gallery);
     $$('button', article).forEach((button, order) => {
       button.addEventListener('click', () => {
-        let i = button.textContent.includes('Xem thêm') ? 4 : order;
+        let i = order;
         const host = openPopup('tpl-lightbox');
         const img = $('img', host), caption = $('[data-caption]', host);
         const prev = $('[data-prev]', host), next = $('[data-next]', host);
