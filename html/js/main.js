@@ -45,7 +45,7 @@
   // bố cục 2 cột thì cột trái trượt từ trái, cột phải trượt từ phải.
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const vh = innerHeight;
-    const skip = (el) => el.closest('header, footer, nav, .hero, [data-reveal]') || el.querySelector('[data-reveal]')
+    const skip = (el) => el.closest('header, footer, nav, .hero, .slider-hero, [data-reveal]') || el.querySelector('[data-reveal]')
       || ['absolute', 'fixed', 'sticky'].includes(getComputedStyle(el).position);
     const kids = (el) => [...el.children].filter((c) => !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(c.tagName));
     const targets = [];
@@ -53,7 +53,7 @@
       if (!skip(el) && el.getBoundingClientRect().top > vh * 0.9) targets.push([el, type, i]);
     };
     $$('main section, section').forEach((sec) => {
-      if (sec.closest('header, footer, .hero')) return;
+      if (sec.closest('header, footer, .hero, .slider-hero')) return;
       let box = sec;
       while (kids(box).length === 1 && kids(box)[0].tagName === 'DIV') box = kids(box)[0];
       kids(box).forEach((blk) => {
@@ -275,6 +275,54 @@
     });
   }
 
+  /* ---------- Banner trang chủ dạng slide ---------- */
+  const hero = $('.slider-hero');
+  const heroSlides = hero ? $$('.slider-hero__slide', hero) : [];
+  if (heroSlides.length > 1) {
+    const heroDots = $('.slider-hero__dots', hero);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cur = 0, heroTimer = 0, paused = false;
+    const show = (n) => {
+      cur = (n + heroSlides.length) % heroSlides.length;
+      heroSlides.forEach((s, i) => {
+        s.classList.toggle('is-active', i === cur);
+        s.toggleAttribute('inert', i !== cur);
+        s.setAttribute('aria-hidden', i === cur ? 'false' : 'true');
+      });
+      [...heroDots.children].forEach((d, i) => {
+        d.classList.toggle('is-active', i === cur);
+        d.setAttribute('aria-current', i === cur ? 'true' : 'false');
+      });
+    };
+    const start = () => {
+      clearInterval(heroTimer);
+      if (reduce) return;
+      heroTimer = setInterval(() => { if (!paused && !document.hidden) show(cur + 1); }, 6000);
+    };
+    heroSlides.forEach((_, i) => {
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'slider-hero__dot';
+      d.setAttribute('aria-label', `Slide ${i + 1}`);
+      d.addEventListener('click', () => { show(i); start(); });
+      heroDots.append(d);
+    });
+    $('[data-hero-prev]', hero).addEventListener('click', () => { show(cur - 1); start(); });
+    $('[data-hero-next]', hero).addEventListener('click', () => { show(cur + 1); start(); });
+    hero.addEventListener('mouseenter', () => { paused = true; });
+    hero.addEventListener('mouseleave', () => { paused = false; });
+    hero.addEventListener('focusin', () => { paused = true; });
+    hero.addEventListener('focusout', () => { paused = false; });
+    let hx = null;
+    hero.addEventListener('pointerdown', (e) => { hx = e.clientX; });
+    hero.addEventListener('pointerup', (e) => {
+      if (hx !== null && Math.abs(e.clientX - hx) > 50) { show(cur + (e.clientX < hx ? 1 : -1)); start(); }
+      hx = null;
+    });
+    show(0);
+    start();
+  }
+
   /* ---------- Thẻ nghiêng 3D ---------- */
   $$('[data-tilt]').forEach((card) => {
     const layers = $$('[data-depth]', card);
@@ -366,6 +414,9 @@
         const img = $('img', host), caption = $('[data-caption]', host);
         const prev = $('[data-prev]', host), next = $('[data-next]', host);
         const render = () => {
+          // Ảnh mẫu trong template có srcset của dịch vụ khác; phải bỏ đi, nếu không trình duyệt ưu tiên srcset thay vì src
+          img.removeAttribute('srcset');
+          img.removeAttribute('sizes');
           img.src = images[i].src;
           img.alt = images[i].alt;
           caption.textContent = `${images[i].alt} • ${i + 1} / ${images.length}`;
@@ -378,4 +429,48 @@
       });
     });
   });
+  /* ---------- Tin tức: lọc chuyên mục + phân trang ---------- */
+  const blogList = $('#blog-list');
+  if (blogList) {
+    const items = $$('.blog-item', blogList);
+    const perPage = Number(blogList.dataset.perPage) || 4;
+    const pager = $('.blog-pager');
+    const empty = $('.blog-empty');
+    let filter = '', page = 1;
+    const render = (scroll) => {
+      const match = items.filter((el) => !filter || el.dataset.cat === filter);
+      const pages = Math.max(1, Math.ceil(match.length / perPage));
+      page = Math.min(page, pages);
+      items.forEach((el) => { el.hidden = true; });
+      match.slice((page - 1) * perPage, page * perPage).forEach((el) => { el.hidden = false; });
+      empty.hidden = match.length > 0;
+      pager.hidden = pages < 2;
+      pager.replaceChildren();
+      const add = (label, target, opts = {}) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        if (opts.aria) b.setAttribute('aria-label', opts.aria);
+        if (opts.current) b.setAttribute('aria-current', 'page');
+        b.disabled = Boolean(opts.disabled);
+        b.addEventListener('click', () => { page = target; render(true); });
+        pager.append(b);
+      };
+      add('‹', page - 1, { aria: 'Trang trước', disabled: page === 1 });
+      for (let n = 1; n <= pages; n += 1) add(String(n), n, { aria: `Trang ${n}`, current: n === page });
+      add('›', page + 1, { aria: 'Trang sau', disabled: page === pages });
+      if (scroll) blogList.scrollIntoView({ block: 'start' });
+    };
+    $$('.blog-cats button').forEach((btn) => btn.addEventListener('click', () => {
+      filter = btn.dataset.filter;
+      page = 1;
+      $$('.blog-cats button').forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      render(false);
+    }));
+    render(false);
+  }
 })();
