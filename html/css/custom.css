@@ -2,8 +2,16 @@
 
 /* Hiện dần khi cuộn tới */
 [data-reveal].is-waiting { opacity: 0; }
-[data-reveal].is-visible { animation: reveal .6s ease both; animation-delay: var(--delay, 0s); }
-@keyframes reveal { from { opacity: 0; transform: var(--from, none); } to { opacity: 1; } }
+[data-reveal].is-visible { animation: reveal .9s cubic-bezier(.22,.61,.36,1) both; animation-delay: var(--delay, 0s); }
+@keyframes reveal { from { opacity: 0; transform: var(--from, none); } to { opacity: 1; transform: none; } }
+
+/* Hiệu ứng xuất hiện section (gắn bằng JS) */
+.anim { opacity: 0; transition: opacity .8s ease, transform .8s cubic-bezier(.22,.61,.36,1); will-change: opacity, transform; }
+.anim-up { transform: translateY(36px); }
+.anim-left { transform: translateX(-56px); }
+.anim-right { transform: translateX(56px); }
+.anim-zoom { transform: scale(.92); }
+.anim.anim-in { opacity: 1; transform: none; }
 
 /* Banner trang chủ */
 .hero { background: #0f2a47; color: #fff; }
@@ -485,3 +493,10 @@ main { overflow-x: clip; }
 @media (max-width: 639px) {
   .pop-panel [data-caption] { margin-top: 0; padding-right: 3.25rem; font-size: .875rem; line-height: 1.45; }
 }
+
+/* <picture> chỉ để chọn ảnh theo màn hình, không tạo khung riêng trong bố cục */
+picture { display: contents; }
+
+/* Active nav: underline */
+.nav-underline { position: absolute; left: 1rem; right: 1rem; bottom: .125rem; height: 2px; border-radius: 9999px; background: var(--brand-primary); }
+.nav-underline-mobile { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: var(--brand-primary); }

@@ -8,7 +8,19 @@
   /* ---------- Hiện dần khi cuộn ---------- */
   // Nội dung đã nằm trong màn hình đầu tiên thì hiện ngay; chỉ khối ở dưới mới ẩn chờ cuộn tới.
   const reveal = new IntersectionObserver((entries) => {
-    entries.filter((e) => !e.isIntersecting).forEach((e) => e.target.classList.add('is-waiting'));
+    entries.filter((e) => !e.isIntersecting).forEach((e) => {
+      const el = e.target;
+      el.classList.add('is-waiting');
+      if (el.closest('header, nav, footer')) return;
+      // Chọn kiểu xuất hiện theo vị trí: trái/phải trượt ngang, thẻ trong lưới thì zoom, còn lại trượt lên
+      const r = el.getBoundingClientRect(), vw = innerWidth, cx = r.left + r.width / 2;
+      const siblings = el.parentElement ? el.parentElement.children.length : 1;
+      let from = 'translateY(60px)';
+      if (r.width < vw * 0.62 && cx < vw * 0.42) from = 'translateX(-80px)';
+      else if (r.width < vw * 0.62 && cx > vw * 0.58) from = 'translateX(80px)';
+      else if (r.width < vw * 0.62 && siblings >= 3) from = 'translateY(40px) scale(.88)';
+      el.style.setProperty('--from', from);
+    });
     entries.filter((e) => e.isIntersecting).forEach((entry, i) => {
       const el = entry.target;
       reveal.unobserve(el);
@@ -27,6 +39,60 @@
     });
   });
   $$('[data-reveal]').forEach((el) => reveal.observe(el));
+
+  /* ---------- Hiệu ứng xuất hiện cho từng section ---------- */
+  // Tự gắn hiệu ứng cho các khối nằm dưới màn hình đầu: tiêu đề trượt lên, lưới thẻ hiện lần lượt (zoom/trượt),
+  // bố cục 2 cột thì cột trái trượt từ trái, cột phải trượt từ phải.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const vh = innerHeight;
+    const skip = (el) => el.closest('header, footer, nav, .hero, [data-reveal]') || el.querySelector('[data-reveal]')
+      || ['absolute', 'fixed', 'sticky'].includes(getComputedStyle(el).position);
+    const kids = (el) => [...el.children].filter((c) => !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(c.tagName));
+    const targets = [];
+    const add = (el, type, i = 0) => {
+      if (!skip(el) && el.getBoundingClientRect().top > vh * 0.9) targets.push([el, type, i]);
+    };
+    $$('main section, section').forEach((sec) => {
+      if (sec.closest('header, footer, .hero')) return;
+      let box = sec;
+      while (kids(box).length === 1 && kids(box)[0].tagName === 'DIV') box = kids(box)[0];
+      kids(box).forEach((blk) => {
+        const cs = getComputedStyle(blk);
+        const sub = kids(blk);
+        const isGrid = cs.display === 'grid' || (cs.display === 'flex' && cs.flexWrap === 'wrap');
+        if (isGrid && sub.length >= 2) {
+          const twoCol = sub.length === 2 && blk.getBoundingClientRect().width > 700 && sub[0].getBoundingClientRect().top === sub[1].getBoundingClientRect().top;
+          sub.forEach((c, i) => add(c, twoCol ? (i ? 'right' : 'left') : (sub.length > 4 ? 'zoom' : 'up'), twoCol ? 0 : i % 4));
+        } else add(blk, 'up');
+      });
+    });
+    const io = new IntersectionObserver((entries) => {
+      entries.filter((e) => e.isIntersecting).forEach((e) => {
+        const el = e.target;
+        io.unobserve(el);
+        el.classList.add('anim-in');
+        setTimeout(() => {
+          el.classList.remove('anim', 'anim-in', 'anim-up', 'anim-left', 'anim-right', 'anim-zoom');
+          el.style.transitionDelay = '';
+        }, 1100 + (+el.dataset.animDelay || 0));
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    targets.forEach(([el, type, i]) => {
+      el.classList.add('anim', `anim-${type}`);
+      el.style.transitionDelay = `${i * 0.1}s`;
+      el.dataset.animDelay = i * 100;
+      io.observe(el);
+    });
+  }
+
+  /* ---------- Bản đồ chỉ tải khi cuộn gần tới ---------- */
+  const maps = new IntersectionObserver((entries) => {
+    entries.filter((e) => e.isIntersecting).forEach(({ target }) => {
+      maps.unobserve(target);
+      target.src = target.dataset.src;
+    });
+  }, { rootMargin: '300px' });
+  $$('iframe[data-src]').forEach((frame) => maps.observe(frame));
 
   /* ---------- Header đổi nền khi cuộn ---------- */
   const header = $('header');
