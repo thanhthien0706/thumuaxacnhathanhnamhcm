@@ -236,18 +236,3 @@
     if (document.readyState === 'complete') startLazy(); else window.addEventListener('load', startLazy);
   }
 })();
-
-/* about video: centre play button while paused */
-document.querySelectorAll('.about__img--video').forEach(function (box) {
-  var video = box.querySelector('video');
-  var button = box.querySelector('.video-play');
-  if (!video || !button) return;
-  video.muted = true;
-  button.hidden = false;
-  button.addEventListener('click', function () { video.play(); });
-  video.addEventListener('click', function () {
-    if (video.paused) video.play(); else video.pause();
-  });
-  video.addEventListener('play', function () { button.hidden = true; });
-  video.addEventListener('pause', function () { button.hidden = false; });
-});
