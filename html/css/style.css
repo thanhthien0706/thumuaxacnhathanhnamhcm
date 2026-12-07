@@ -991,3 +991,4 @@ a.svc { color: inherit; }
 .with-side__main,.with-side>*{min-width:0}
 .table-wrap{max-width:100%;overflow-x:auto}
 @media(max-width:700px){.table td,.table th{padding:10px 12px;font-size:14px}}
+.slide__bg{object-position:center center!important;transform-origin:center!important}
