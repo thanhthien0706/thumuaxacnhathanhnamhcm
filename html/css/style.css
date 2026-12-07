@@ -1015,3 +1015,7 @@ a.svc { color: inherit; }
 /* Ảnh dọc, độ phân giải nhỏ: hiện trọn, không kéo giãn */
 .hero-img--tall { background: #f1f3f7; }
 .hero-img.hero-img--tall img { display: block; width: auto; max-width: 100%; height: auto; max-height: 540px; aspect-ratio: auto; margin: 0 auto; }
+
+.posts--portrait .post__img{aspect-ratio:7/8}
+.posts--portrait .post:nth-child(2) img{object-position:50% 75%}
+.posts--portrait .post:nth-child(3) img{object-position:50% 32%}
