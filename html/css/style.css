@@ -999,3 +999,25 @@ a.svc { color: inherit; }
 .about .stats{grid-template-columns:repeat(4,1fr);margin-top:40px}
 .about .stats li{padding:28px 10px}
 @media(max-width:700px){.about .stats{grid-template-columns:repeat(2,1fr)}}
+.about__img--video video{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:#000}
+.about__img--video{position:relative}
+.video-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:76px;height:76px;border:0;border-radius:50%;background:rgba(0,0,0,.6);cursor:pointer;transition:background .2s}
+.video-play::after{content:"";position:absolute;top:50%;left:54%;transform:translate(-50%,-50%);border-style:solid;border-width:15px 0 15px 24px;border-color:transparent transparent transparent #fff}
+.video-play:hover,.video-play:focus-visible{background:#0a6fd6}
+.video-play[hidden]{display:none}
+
+/* Thẻ công trình: tiêu đề + địa điểm cùng nằm trên ảnh, không đè nhau */
+.post--overlay{display:grid;grid-template-rows:1fr auto auto;grid-template-columns:minmax(0,1fr)}
+.post--overlay .post__img{grid-area:1/1/-1/-1}
+.post--overlay h3{grid-area:2/1;position:relative;z-index:2;padding-bottom:6px;text-align:left}
+.post--overlay .post__meta{grid-area:3/1;position:relative;z-index:2;display:flex;margin:0;padding:0 14px 14px;color:#fff;text-align:left}
+.post--overlay .post__meta .ico{flex:none}
+
+/* Hình ảnh thi công thực tế */
+.site-photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.site-photos figure { margin: 0; overflow: hidden; border-radius: 4px; box-shadow: var(--shadow-1); }
+.site-photos img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
+@media (min-width: 900px) { .site-photos { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
+/* Ảnh dọc, độ phân giải nhỏ: hiện trọn, không kéo giãn */
+.hero-img--tall { background: #f1f3f7; }
+.hero-img.hero-img--tall img { display: block; width: auto; max-width: 100%; height: auto; max-height: 540px; aspect-ratio: auto; margin: 0 auto; }
