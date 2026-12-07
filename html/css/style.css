@@ -518,6 +518,8 @@ body.is-locked { overflow: hidden; }
 .float { position: fixed; right: 20px; bottom: 24px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 .float__btn { position: relative; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--white) !important; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); transition: transform .25s; }
 .float__btn:hover { transform: scale(1.1); }
+.float__btn--fb { background: #1877f2; }
+.float__btn--fb .ico { width: 26px; height: 26px; fill: currentColor; stroke: none; }
 .float__btn--zalo { background: var(--zalo); font: 800 12px/1 var(--f-body); }
 .float__btn--call { background: var(--blue-2); animation: shake 2.4s ease-in-out infinite; }
 .float__btn--call::before, .float__btn--call::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--blue-2); animation: ring 2.4s ease-out infinite; }
@@ -527,7 +529,7 @@ body.is-locked { overflow: hidden; }
 @keyframes ring { 0% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
 @keyframes shake { 0%, 60%, 100% { transform: rotate(0); } 65%, 75%, 85% { transform: rotate(-12deg); } 70%, 80%, 90% { transform: rotate(12deg); } }
 
-.to-top { position: fixed; right: 25px; bottom: 164px; z-index: 40; display: grid; place-items: center; width: 42px; height: 42px; border: 2px solid var(--blue); border-radius: 50%; background: var(--white); color: var(--blue); opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .3s, transform .3s, visibility .3s, background .2s, color .2s; }
+.to-top { position: fixed; right: 25px; bottom: 228px; z-index: 40; display: grid; place-items: center; width: 42px; height: 42px; border: 2px solid var(--blue); border-radius: 50%; background: var(--white); color: var(--blue); opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .3s, transform .3s, visibility .3s, background .2s, color .2s; }
 .to-top.is-show { opacity: 1; visibility: visible; transform: none; }
 .to-top:hover { background: var(--blue); color: var(--white); }
 .mbar { display: none; }
@@ -763,11 +765,12 @@ body.is-locked { overflow: hidden; }
   .footer__in { grid-template-columns: 1fr; gap: 24px; }
   .footer__bottom-in { flex-direction: column; text-align: center; }
   .float, .to-top { display: none; }
-  .mbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--white); box-shadow: 0 -2px 10px rgba(0, 0, 0, .15); padding-bottom: env(safe-area-inset-bottom); }
+  .mbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--white); box-shadow: 0 -2px 10px rgba(0, 0, 0, .15); padding-bottom: env(safe-area-inset-bottom); }
   .mbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; font: 700 11.5px/1.2 var(--f-head); text-transform: uppercase; color: var(--blue); border-right: 1px solid var(--line); }
+  .mbar a:last-child { border-right: 0; }
   .mbar .ico { width: 22px; height: 22px; }
+  .mbar .mbar__fb { color: #1877f2; }
   .mbar__zalo { display: grid; place-items: center; width: 24px; height: 22px; border-radius: 5px; background: var(--zalo); color: var(--white); font-size: 7.5px; }
-  .mbar__quote { background: var(--blue); color: var(--white) !important; border: 0 !important; font-size: 13px !important; }
 }
 
 /* màn hình rất hẹp: thu khoảng cách để logo vẫn nằm giữa */
